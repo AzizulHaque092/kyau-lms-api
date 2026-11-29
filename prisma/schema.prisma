@@ -29,6 +29,7 @@ model User {
   role             Role
   status           UserStatus @default(ACTIVE)
   phone            String?
+  photoKey         String?    @map("photo_key") // file name in storage
   failedLoginCount Int        @default(0) @map("failed_login_count")
   lockedUntil      DateTime?  @map("locked_until")
   createdAt        DateTime   @default(now()) @map("created_at")

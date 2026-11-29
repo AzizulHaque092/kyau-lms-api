@@ -12,6 +12,7 @@ const schema = z.object({
   SMTP_PORT: z.coerce.number().default(1025),
   SMTP_USER: z.string().optional(),
   SMTP_PASS: z.string().optional(),
+  UPLOAD_DIR: z.string().default("uploads"), // never served as static files
   MAIL_FROM: z.string().default("KYAU LMS <no-reply@kyau.local>"),
   SEED_ADMIN_EMAIL: z.string().optional(),
   SEED_ADMIN_PASSWORD: z.string().optional(),

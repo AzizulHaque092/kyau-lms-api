@@ -1,9 +1,11 @@
 import { Router } from "express";
 import { rateLimit } from "express-rate-limit";
+import multer from "multer";
 import { requireAuth } from "../../middleware/auth";
 import { issueCsrfToken } from "../../middleware/csrf";
 import { validateBody } from "../../middleware/validate";
 import * as controller from "./auth.controller";
+import { MAX_PHOTO_BYTES } from "./auth.photo";
 import * as schema from "./auth.schema";
 
 // Per IP. Kept generous because a whole campus may share one public address;
@@ -17,6 +19,11 @@ const limiter = (limit: number) =>
     message: { error: "Too many requests. Try again later" },
   });
 
+const photoUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: MAX_PHOTO_BYTES, files: 1, fields: 0 },
+});
+
 export function authRouter() {
   const router = Router();
   const loginLimit = rateLimit({
@@ -28,6 +35,7 @@ export function authRouter() {
     message: { error: "Too many requests. Try again later" },
   });
   const resetLimit = limiter(30);
+  const photoLimit = limiter(30);
 
   router.get("/csrf-token", issueCsrfToken);
   router.post("/login", loginLimit, validateBody(schema.loginSchema), controller.login);
@@ -38,6 +46,10 @@ export function authRouter() {
   router.get("/me", requireAuth, controller.me);
   router.patch("/me", requireAuth, validateBody(schema.updateProfileSchema), controller.updateProfile);
   router.post("/change-password", requireAuth, validateBody(schema.changePasswordSchema), controller.changePassword);
+  // requireAuth runs first, so visitors' uploads are never read.
+  router.put("/me/photo", requireAuth, photoLimit, photoUpload.single("photo"), controller.uploadPhoto);
+  router.delete("/me/photo", requireAuth, controller.deletePhoto);
+  router.get("/photos/:userId", requireAuth, controller.showPhoto);
 
   return router;
 }

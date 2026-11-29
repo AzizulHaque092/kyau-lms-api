@@ -23,6 +23,14 @@ Express 5, TypeScript, PostgreSQL (Prisma).
 3. On 401, call `POST /api/v1/auth/refresh` once, then retry. Never run two refreshes at
    the same time: reusing a refresh token ends the session.
 
+## Profile photos
+
+- `PUT /api/v1/auth/me/photo` with the image in the `photo` field (JPEG, PNG or WebP, max 2 MB).
+  It is cropped to 256x256 WebP and its metadata removed.
+- `DELETE /api/v1/auth/me/photo` removes it.
+- Show it with `<img src={API_URL + user.photoUrl}>`. Only signed-in users can load it.
+- Files are kept in `UPLOAD_DIR` (default `uploads/`). Back it up along with the database.
+
 ## Users (admin only)
 
 - `GET /api/v1/users?search=&role=&status=&page=&limit=`

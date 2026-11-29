@@ -1,6 +1,8 @@
 import type { CookieOptions, Request, Response } from "express";
 import { isProduction } from "../../config/env";
+import { HttpError } from "../../lib/errors";
 import { ACCESS_TTL_SECONDS } from "../../lib/tokens";
+import * as photos from "./auth.photo";
 import * as auth from "./auth.service";
 
 const base: CookieOptions = { httpOnly: true, sameSite: "strict", secure: isProduction };
@@ -58,4 +60,24 @@ export async function changePassword(req: Request, res: Response) {
   const { user, sessionId } = req.auth!;
   await auth.changePassword(user, sessionId, req.body.currentPassword, req.body.newPassword);
   res.status(204).end();
+}
+
+export async function uploadPhoto(req: Request, res: Response) {
+  if (!req.file) throw new HttpError(400, 'Attach the image in a field named "photo"');
+  res.json({ user: await photos.setPhoto(req.auth!.user.id, req.file.buffer) });
+}
+
+export async function deletePhoto(req: Request, res: Response) {
+  await photos.removePhoto(req.auth!.user.id);
+  res.status(204).end();
+}
+
+export async function showPhoto(req: Request<{ userId: string }>, res: Response) {
+  const data = await photos.getPhoto(req.params.userId);
+  res.set({
+    "Cache-Control": "private, max-age=86400",
+    // Helmet's default ("same-origin") would stop the frontend on another port showing the image.
+    "Cross-Origin-Resource-Policy": "same-site",
+  });
+  res.type("image/webp").send(data);
 }

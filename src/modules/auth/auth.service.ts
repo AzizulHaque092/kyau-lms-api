@@ -17,13 +17,15 @@ const invalidCredentials = () => new HttpError(401, "Wrong email/ID or password"
 const locked = () => new HttpError(423, "Account locked. Try again in 15 minutes");
 const sessionEnded = () => new HttpError(401, "Session ended. Sign in again");
 
-export const publicUser = ({ id, name, email, universityId, role, phone }: User) => ({
+export const publicUser = ({ id, name, email, universityId, role, phone, photoKey }: User) => ({
   id,
   name,
   email,
   universityId,
   role,
   phone,
+  // "v" changes with each upload, so browsers don't show a cached old photo.
+  photoUrl: photoKey ? `/api/v1/auth/photos/${id}?v=${photoKey.slice(7, 15)}` : null,
 });
 
 async function issueTokens(userId: string, sessionId: string) {
