@@ -1,17 +1,14 @@
-import { readdir, rm } from "node:fs/promises";
-import { join } from "node:path";
 import type express from "express";
 import sharp from "sharp";
 import request from "supertest";
 import { createApp } from "../src/app";
-import { env } from "../src/config/env";
 import { hashPassword } from "../src/lib/password";
 import { prisma } from "../src/lib/prisma";
 
 const PASSWORD = "correct-horse-1";
 let app: express.Express;
 
-const stored = () => readdir(join(env.UPLOAD_DIR, "photos")).catch(() => []);
+const stored = () => prisma.storedFile.findMany({ where: { key: { startsWith: "photos/" } } });
 const image = (format: "jpeg" | "png" | "gif" = "jpeg") =>
   sharp({ create: { width: 800, height: 400, channels: 3, background: "teal" } })
     .withExif({ IFD0: { Copyright: "secret-location" } })
@@ -20,14 +17,13 @@ const image = (format: "jpeg" | "png" | "gif" = "jpeg") =>
 
 beforeEach(async () => {
   app = createApp();
-  await rm(env.UPLOAD_DIR, { recursive: true, force: true });
+  await prisma.storedFile.deleteMany();
   await prisma.user.deleteMany();
   await prisma.user.create({
     data: { name: "S", email: "s@kyau.test", role: "STUDENT", passwordHash: await hashPassword(PASSWORD) },
   });
 });
 afterAll(async () => {
-  await rm(env.UPLOAD_DIR, { recursive: true, force: true });
   await prisma.$disconnect();
 });
 

@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { rateLimit } from "express-rate-limit";
 import multer from "multer";
-import { requireAuth } from "../../middleware/auth";
+import { requireAuth, requireAuthAllowingTemporaryPassword } from "../../middleware/auth";
 import { issueCsrfToken } from "../../middleware/csrf";
 import { validateBody } from "../../middleware/validate";
 import * as controller from "./auth.controller";
@@ -43,9 +43,14 @@ export function authRouter() {
   router.post("/logout", controller.logout);
   router.post("/forgot-password", resetLimit, validateBody(schema.forgotPasswordSchema), controller.forgotPassword);
   router.post("/reset-password", resetLimit, validateBody(schema.resetPasswordSchema), controller.resetPassword);
-  router.get("/me", requireAuth, controller.me);
+  router.get("/me", requireAuthAllowingTemporaryPassword, controller.me);
   router.patch("/me", requireAuth, validateBody(schema.updateProfileSchema), controller.updateProfile);
-  router.post("/change-password", requireAuth, validateBody(schema.changePasswordSchema), controller.changePassword);
+  router.post(
+    "/change-password",
+    requireAuthAllowingTemporaryPassword,
+    validateBody(schema.changePasswordSchema),
+    controller.changePassword,
+  );
   // requireAuth runs first, so visitors' uploads are never read.
   router.put("/me/photo", requireAuth, photoLimit, photoUpload.single("photo"), controller.uploadPhoto);
   router.delete("/me/photo", requireAuth, controller.deletePhoto);

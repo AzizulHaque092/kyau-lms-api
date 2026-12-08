@@ -8,7 +8,10 @@ datasource db {
   provider = "postgresql"
 }
 
+// SUPER_ADMIN runs the whole university and has no department. Every other role belongs to
+// one department; ADMIN (Department Admin) manages only that department.
 enum Role {
+  SUPER_ADMIN
   ADMIN
   DEPT_HEAD
   TEACHER
@@ -21,23 +24,42 @@ enum UserStatus {
 }
 
 model User {
-  id               String     @id @default(uuid())
-  name             String
-  email            String     @unique // stored lowercase
-  universityId     String?    @unique @map("university_id") // student or employee ID
-  passwordHash     String     @map("password_hash")
-  role             Role
-  status           UserStatus @default(ACTIVE)
-  phone            String?
-  photoKey         String?    @map("photo_key") // file name in storage
-  failedLoginCount Int        @default(0) @map("failed_login_count")
-  lockedUntil      DateTime?  @map("locked_until")
-  createdAt        DateTime   @default(now()) @map("created_at")
-  updatedAt        DateTime   @updatedAt @map("updated_at")
+  id                 String     @id @default(uuid())
+  name               String
+  email              String     @unique // stored lowercase
+  universityId       String?    @unique @map("university_id") // student or employee ID
+  passwordHash       String     @map("password_hash")
+  role               Role
+  status             UserStatus @default(ACTIVE)
+  phone              String?
+  photoKey           String?    @map("photo_key") // file name in storage
+  // Required for every role except SUPER_ADMIN (checked in users.service).
+  departmentId       String?    @map("department_id")
+  // Set when an admin issues a temporary password; the user must replace it before doing anything else.
+  mustChangePassword Boolean    @default(false) @map("must_change_password")
+  failedLoginCount   Int        @default(0) @map("failed_login_count")
+  lockedUntil        DateTime?  @map("locked_until")
+  createdAt          DateTime   @default(now()) @map("created_at")
+  updatedAt          DateTime   @updatedAt @map("updated_at")
 
-  sessions       Session[]
-  passwordResets PasswordReset[]
+  sessions         Session[]
+  passwordResets   PasswordReset[]
+  department       Department?      @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  teaching         SectionTeacher[]
+  enrollments      Enrollment[]
+  materials        Material[]
+  classesAdded     ClassSession[]
+  assignments      Assignment[]
+  submissions      Submission[]     @relation("SubmissionStudent")
+  graded           Submission[]     @relation("SubmissionGrader")
+  notifications    Notification[]
+  quizzes          Quiz[]
+  quizAttempts     QuizAttempt[]
+  quizGrades       QuizAnswer[]
+  attendance       Attendance[]     @relation("AttendanceStudent")
+  attendanceMarked Attendance[]     @relation("AttendanceMarker")
 
+  @@index([departmentId])
   @@map("users")
 }
 
@@ -82,4 +104,485 @@ model PasswordReset {
 
   @@index([userId])
   @@map("password_resets")
+}
+
+// ---- Academic structure (ACAD) -------------------------------------------
+// Department → Program → Course; a Section is one course taught in one semester.
+// Structure rows can be deleted only while nothing refers to them (the database refuses).
+// Users are never deleted, so their links cascade only to keep test cleanup simple.
+
+model Department {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  code      String   @unique // e.g. CSE, stored uppercase
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  // Its Department Admins, Head, teachers and students.
+  members  User[]
+  programs Program[]
+
+  @@map("departments")
+}
+
+model Program {
+  id           String   @id @default(uuid())
+  departmentId String   @map("department_id")
+  name         String   @unique // e.g. B.Sc. in CSE
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  department Department @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  courses    Course[]
+
+  @@index([departmentId])
+  @@map("programs")
+}
+
+model Semester {
+  id        String   @id @default(uuid())
+  name      String   @unique // e.g. Spring 2027
+  startDate DateTime @map("start_date") @db.Date
+  endDate   DateTime @map("end_date") @db.Date
+  // true for the current semester, NULL for every other: the unique index allows only one true (ACAD-04).
+  current   Boolean? @unique
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  sections Section[]
+
+  @@map("semesters")
+}
+
+model Course {
+  id        String   @id @default(uuid())
+  programId String   @map("program_id")
+  code      String   @unique // e.g. CSE-311, stored uppercase
+  title     String
+  credits   Decimal  @db.Decimal(3, 1)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  program  Program   @relation(fields: [programId], references: [id], onDelete: Restrict)
+  sections Section[]
+
+  @@index([programId])
+  @@map("courses")
+}
+
+model Section {
+  id             String   @id @default(uuid())
+  courseId       String   @map("course_id")
+  semesterId     String   @map("semester_id")
+  name           String // e.g. A
+  enrollmentCode String   @unique @map("enrollment_code")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  course      Course           @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  semester    Semester         @relation(fields: [semesterId], references: [id], onDelete: Restrict)
+  teachers    SectionTeacher[]
+  enrollments Enrollment[]
+  materials   Material[]
+  routine     RoutineSlot[]
+  classes     ClassSession[]
+  assignments Assignment[]
+  quizzes     Quiz[]
+
+  @@unique([courseId, semesterId, name])
+  @@index([semesterId])
+  @@map("sections")
+}
+
+model SectionTeacher {
+  sectionId String   @map("section_id")
+  teacherId String   @map("teacher_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  section Section @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  teacher User    @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+
+  @@id([sectionId, teacherId])
+  @@index([teacherId])
+  @@map("section_teachers")
+}
+
+model Enrollment {
+  id         String   @id @default(uuid())
+  sectionId  String   @map("section_id")
+  studentId  String   @map("student_id")
+  enrolledAt DateTime @default(now()) @map("enrolled_at")
+
+  // Restrict: a section with students can't be deleted by accident.
+  section Section @relation(fields: [sectionId], references: [id], onDelete: Restrict)
+  student User    @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([sectionId, studentId])
+  @@index([studentId])
+  @@map("enrollments")
+}
+
+// ---- Course content (CONT) ---------------------------------------------------
+// Only the section's teachers add or change it; everyone who can see the section reads it.
+
+enum MaterialKind {
+  FILE
+  LINK
+}
+
+model Material {
+  id          String       @id @default(uuid())
+  sectionId   String       @map("section_id")
+  authorId    String       @map("author_id")
+  kind        MaterialKind
+  title       String
+  description String?
+  url         String? // LINK only
+  fileKey     String?      @map("file_key") // FILE only: key in storage, generated by the server
+  fileName    String?      @map("file_name") // FILE only: the name it was uploaded with
+  fileSize    Int?         @map("file_size")
+  // Hidden from students until then (CONT-03). NULL: visible at once.
+  releaseAt   DateTime?    @map("release_at")
+  // The class it is for, if any. Deleting the class keeps the material.
+  classId     String?      @map("class_id")
+  createdAt   DateTime     @default(now()) @map("created_at")
+  updatedAt   DateTime     @updatedAt @map("updated_at")
+
+  section Section       @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  author  User          @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  class   ClassSession? @relation(fields: [classId], references: [id], onDelete: SetNull)
+
+  @@index([sectionId, createdAt])
+  @@index([classId])
+  @@map("materials")
+}
+
+// ---- Routine and classes (ROUTINE, LIVE) -------------------------------------
+// The department sets each section's weekly routine (RoutineSlot). Every slot becomes one
+// ClassSession per week until the semester ends. Teachers then change single classes: move
+// them, switch online/in person, set the topic, or add extra classes. Times are Dhaka time.
+
+enum ClassMode {
+  ONLINE
+  IN_PERSON
+}
+
+enum ClassStatus {
+  SCHEDULED
+  CANCELLED
+}
+
+model RoutineSlot {
+  id              String    @id @default(uuid())
+  sectionId       String    @map("section_id")
+  dayOfWeek       Int       @map("day_of_week") // 0 = Sunday … 6 = Saturday
+  startTime       String    @map("start_time") // "HH:MM", Dhaka time
+  durationMinutes Int       @map("duration_minutes")
+  mode            ClassMode @default(IN_PERSON)
+  room            String? // IN_PERSON only
+  joinUrl         String?   @map("join_url") // ONLINE only: a standing meeting link, copied to each class
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  section Section        @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  classes ClassSession[]
+
+  @@index([sectionId])
+  @@map("routine_slots")
+}
+
+model ClassSession {
+  id               String      @id @default(uuid())
+  sectionId        String      @map("section_id")
+  // From the routine: the slot and the routine day. NULL for an extra class a teacher added.
+  routineSlotId    String?     @map("routine_slot_id")
+  slotDate         DateTime?   @map("slot_date") @db.Date
+  createdById      String?     @map("created_by_id") // the teacher who added an extra class
+  topic            String? // what will be taught
+  startsAt         DateTime    @map("starts_at")
+  durationMinutes  Int         @map("duration_minutes")
+  // Set the first time a teacher moves the class, so students see where it came from.
+  originalStartsAt DateTime?   @map("original_starts_at")
+  mode             ClassMode   @default(IN_PERSON)
+  room             String? // IN_PERSON only
+  joinUrl          String?     @map("join_url") // ONLINE only
+  // Set only when the server created the meeting on Zoom. The start URL makes its holder the host.
+  zoomMeetingId    String?     @map("zoom_meeting_id")
+  startUrl         String?     @map("start_url")
+  status           ClassStatus @default(SCHEDULED)
+  // A teacher changed it: a routine change leaves it alone.
+  customized       Boolean     @default(false)
+  createdAt        DateTime    @default(now()) @map("created_at")
+  updatedAt        DateTime    @updatedAt @map("updated_at")
+
+  section     Section      @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  routineSlot RoutineSlot? @relation(fields: [routineSlotId], references: [id], onDelete: SetNull)
+  createdBy   User?        @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  materials   Material[]
+  attendance  Attendance[]
+
+  @@unique([routineSlotId, slotDate])
+  @@index([sectionId, startsAt])
+  @@index([startsAt])
+  @@map("class_sessions")
+}
+
+// ---- Assignments (ASGN) --------------------------------------------------------
+
+model Assignment {
+  id           String    @id @default(uuid())
+  sectionId    String    @map("section_id")
+  authorId     String    @map("author_id")
+  title        String
+  instructions String?
+  totalMarks   Decimal   @map("total_marks") @db.Decimal(6, 2)
+  dueAt        DateTime  @map("due_at")
+  // Late work is taken (and flagged) only when this is on (ASGN-03).
+  allowLate    Boolean   @default(false) @map("allow_late")
+  // Students see their marks and feedback only after this is set (ASGN-05).
+  releasedAt   DateTime? @map("released_at")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  section     Section          @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  author      User             @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  attachments AssignmentFile[]
+  submissions Submission[]
+
+  @@index([sectionId, dueAt])
+  @@map("assignments")
+}
+
+// A file the teacher attaches to the assignment (ASGN-01).
+model AssignmentFile {
+  id           String   @id @default(uuid())
+  assignmentId String   @map("assignment_id")
+  fileKey      String   @unique @map("file_key")
+  fileName     String   @map("file_name")
+  fileSize     Int      @map("file_size")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  assignment Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+
+  @@index([assignmentId])
+  @@map("assignment_files")
+}
+
+// One per student per assignment; a resubmission replaces its text and files (ASGN-02).
+model Submission {
+  id           String    @id @default(uuid())
+  assignmentId String    @map("assignment_id")
+  studentId    String    @map("student_id")
+  text         String?
+  submittedAt  DateTime  @map("submitted_at")
+  isLate       Boolean   @default(false) @map("is_late")
+  marks        Decimal?  @db.Decimal(6, 2)
+  feedback     String?
+  gradedAt     DateTime? @map("graded_at")
+  gradedById   String?   @map("graded_by_id")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  assignment Assignment       @relation(fields: [assignmentId], references: [id], onDelete: Restrict)
+  student    User             @relation("SubmissionStudent", fields: [studentId], references: [id], onDelete: Cascade)
+  gradedBy   User?            @relation("SubmissionGrader", fields: [gradedById], references: [id], onDelete: SetNull)
+  files      SubmissionFile[]
+
+  @@unique([assignmentId, studentId])
+  @@index([studentId])
+  @@map("submissions")
+}
+
+model SubmissionFile {
+  id           String   @id @default(uuid())
+  submissionId String   @map("submission_id")
+  fileKey      String   @unique @map("file_key")
+  fileName     String   @map("file_name")
+  fileSize     Int      @map("file_size")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  submission Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+
+  @@index([submissionId])
+  @@map("submission_files")
+}
+
+// ---- Quizzes (QUIZ) ----------------------------------------------------------------
+
+enum QuestionType {
+  MCQ
+  TRUE_FALSE
+  SHORT_ANSWER
+}
+
+model Quiz {
+  id               String    @id @default(uuid())
+  sectionId        String    @map("section_id")
+  authorId         String    @map("author_id")
+  title            String
+  instructions     String?
+  // Students can start an attempt only inside this window (QUIZ-02).
+  startsAt         DateTime  @map("starts_at")
+  endsAt           DateTime  @map("ends_at")
+  timeLimitMinutes Int       @map("time_limit_minutes")
+  attemptsAllowed  Int       @default(1) @map("attempts_allowed")
+  // QUIZ-03: a different order for each attempt.
+  shuffleQuestions Boolean   @default(true) @map("shuffle_questions")
+  shuffleOptions   Boolean   @default(true) @map("shuffle_options")
+  // A draft until then: students don't see it.
+  publishedAt      DateTime? @map("published_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  section   Section        @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  author    User           @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  questions QuizQuestion[]
+  attempts  QuizAttempt[]
+
+  @@index([sectionId, startsAt])
+  @@map("quizzes")
+}
+
+model QuizQuestion {
+  id           String       @id @default(uuid())
+  quizId       String       @map("quiz_id")
+  type         QuestionType
+  text         String
+  // MCQ: the choices. TRUE_FALSE: ["True", "False"]. SHORT_ANSWER: empty.
+  options      String[]
+  // Index into options of the right one; NULL for a short answer (graded by the teacher, QUIZ-04).
+  correctIndex Int?         @map("correct_index")
+  // SHORT_ANSWER only: what the teacher expects, shown to them while grading.
+  modelAnswer  String?      @map("model_answer")
+  marks        Decimal      @db.Decimal(6, 2)
+  position     Int
+  createdAt    DateTime     @default(now()) @map("created_at")
+  updatedAt    DateTime     @updatedAt @map("updated_at")
+
+  quiz    Quiz         @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  answers QuizAnswer[]
+
+  @@index([quizId, position])
+  @@map("quiz_questions")
+}
+
+model QuizAttempt {
+  id            String    @id @default(uuid())
+  quizId        String    @map("quiz_id")
+  studentId     String    @map("student_id")
+  number        Int // 1, 2, … up to attemptsAllowed
+  startedAt     DateTime  @default(now()) @map("started_at")
+  // The time limit, cut short by the quiz's end. Past this the attempt is submitted (QUIZ-05).
+  deadline      DateTime
+  submittedAt   DateTime? @map("submitted_at")
+  // The timer ran out rather than the student submitting.
+  autoSubmitted Boolean   @default(false) @map("auto_submitted")
+  // QUIZ-03: this attempt's order. Question ids, and for each question the option indexes in display order.
+  questionOrder String[]  @map("question_order")
+  optionOrder   Json      @map("option_order")
+  // Set on submission: marks so far, and whether short answers still wait for the teacher.
+  score         Decimal?  @db.Decimal(7, 2)
+  pendingCount  Int       @default(0) @map("pending_count")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  quiz    Quiz         @relation(fields: [quizId], references: [id], onDelete: Restrict)
+  student User         @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  answers QuizAnswer[]
+
+  @@unique([quizId, studentId, number])
+  @@index([studentId])
+  @@index([deadline])
+  @@map("quiz_attempts")
+}
+
+model QuizAnswer {
+  attemptId  String   @map("attempt_id")
+  questionId String   @map("question_id")
+  // MCQ / TRUE_FALSE: the original index of the chosen option.
+  choice     Int?
+  // SHORT_ANSWER
+  text       String?
+  // Automatic for MCQ / TRUE_FALSE; the teacher's for a short answer.
+  marks      Decimal? @db.Decimal(6, 2)
+  feedback   String?
+  gradedById String?  @map("graded_by_id")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  attempt  QuizAttempt  @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  question QuizQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  gradedBy User?        @relation(fields: [gradedById], references: [id], onDelete: SetNull)
+
+  @@id([attemptId, questionId])
+  @@map("quiz_answers")
+}
+
+// ---- Attendance (ATT) ---------------------------------------------------------------
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+}
+
+// One row per student per class, once the teacher has taken attendance for that class (ATT-01).
+// A class without rows hasn't been taken and doesn't count towards anyone's percentage.
+model Attendance {
+  classId    String           @map("class_id")
+  studentId  String           @map("student_id")
+  status     AttendanceStatus
+  markedById String?          @map("marked_by_id")
+  markedAt   DateTime         @default(now()) @map("marked_at")
+
+  class    ClassSession @relation(fields: [classId], references: [id], onDelete: Cascade)
+  student  User         @relation("AttendanceStudent", fields: [studentId], references: [id], onDelete: Cascade)
+  markedBy User?        @relation("AttendanceMarker", fields: [markedById], references: [id], onDelete: SetNull)
+
+  @@id([classId, studentId])
+  @@index([studentId])
+  @@map("attendance")
+}
+
+// ---- Notifications (COMM-02) ---------------------------------------------------
+
+enum NotificationType {
+  ASSIGNMENT_POSTED
+  ASSIGNMENT_DUE
+  GRADE_RELEASED
+  CLASS_CHANGED
+  CLASS_CANCELLED
+  CLASS_STARTING
+  QUIZ_PUBLISHED
+  LOW_ATTENDANCE
+}
+
+model Notification {
+  id        String           @id @default(uuid())
+  userId    String           @map("user_id")
+  type      NotificationType
+  title     String
+  body      String?
+  link      String? // a path in the web app, e.g. /sections/<id>/assignments/<id>
+  // Set for notifications that must go out once only, e.g. "due:<assignmentId>": a reminder
+  // job that runs twice, or on two servers, can't send it again.
+  dedupeKey String?          @map("dedupe_key")
+  readAt    DateTime?        @map("read_at")
+  createdAt DateTime         @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, dedupeKey])
+  @@index([userId, createdAt])
+  @@map("notifications")
+}
+
+// Uploaded files (profile photos, course materials), kept in the database so the app needs no
+// separate file store. Keys are generated by the server, never taken from user input.
+model StoredFile {
+  key       String   @id
+  data      Bytes
+  size      Int
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("stored_files")
 }

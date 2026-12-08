@@ -12,8 +12,14 @@ const schema = z.object({
   SMTP_PORT: z.coerce.number().default(1025),
   SMTP_USER: z.string().optional(),
   SMTP_PASS: z.string().optional(),
-  UPLOAD_DIR: z.string().default("uploads"), // never served as static files
   MAIL_FROM: z.string().default("KYAU LMS <no-reply@kyau.local>"),
+  // Zoom Server-to-Server OAuth app (Zoom App Marketplace). Leave empty to have teachers
+  // paste their own meeting links instead.
+  ZOOM_ACCOUNT_ID: z.string().optional(),
+  ZOOM_CLIENT_ID: z.string().optional(),
+  ZOOM_CLIENT_SECRET: z.string().optional(),
+  // The Zoom user that hosts the meetings: "me" (the app's account owner) or a user's email.
+  ZOOM_HOST_USER: z.string().default("me"),
   SEED_ADMIN_EMAIL: z.string().optional(),
   SEED_ADMIN_PASSWORD: z.string().optional(),
 });

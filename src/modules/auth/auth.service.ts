@@ -17,13 +17,26 @@ const invalidCredentials = () => new HttpError(401, "Wrong email/ID or password"
 const locked = () => new HttpError(423, "Account locked. Try again in 15 minutes");
 const sessionEnded = () => new HttpError(401, "Session ended. Sign in again");
 
-export const publicUser = ({ id, name, email, universityId, role, phone, photoKey }: User) => ({
+export const publicUser = ({
   id,
   name,
   email,
   universityId,
   role,
+  departmentId,
   phone,
+  photoKey,
+  mustChangePassword,
+}: User) => ({
+  id,
+  name,
+  email,
+  universityId,
+  role,
+  /** null only for a Super Admin. */
+  departmentId,
+  phone,
+  mustChangePassword,
   // "v" changes with each upload, so browsers don't show a cached old photo.
   photoUrl: photoKey ? `/api/v1/auth/photos/${id}?v=${photoKey.slice(7, 15)}` : null,
 });
@@ -150,7 +163,10 @@ export async function resetPassword(token: string, password: string) {
     if (count === 0) throw new HttpError(400, "This reset link is invalid or has expired");
 
     const { userId } = await tx.passwordReset.findUniqueOrThrow({ where: { tokenHash } });
-    await tx.user.update({ where: { id: userId }, data: { passwordHash, failedLoginCount: 0, lockedUntil: null } });
+    await tx.user.update({
+      where: { id: userId },
+      data: { passwordHash, mustChangePassword: false, failedLoginCount: 0, lockedUntil: null },
+    });
     await tx.passwordReset.updateMany({ where: { userId, usedAt: null }, data: { usedAt: new Date() } });
     await tx.session.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: new Date() } });
   });
@@ -158,10 +174,11 @@ export async function resetPassword(token: string, password: string) {
 
 export async function changePassword(user: User, sessionId: string, currentPassword: string, newPassword: string) {
   if (!(await checkPassword(user, currentPassword))) throw new HttpError(400, "Current password is wrong");
+  if (newPassword === currentPassword) throw new HttpError(400, "Choose a password different from the current one");
 
   const passwordHash = await hashPassword(newPassword);
   await prisma.$transaction([
-    prisma.user.update({ where: { id: user.id }, data: { passwordHash } }),
+    prisma.user.update({ where: { id: user.id }, data: { passwordHash, mustChangePassword: false } }),
     prisma.passwordReset.updateMany({ where: { userId: user.id, usedAt: null }, data: { usedAt: new Date() } }),
     // Other devices are signed out; this one stays signed in.
     prisma.session.updateMany({

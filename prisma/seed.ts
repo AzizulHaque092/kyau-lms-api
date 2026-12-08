@@ -7,11 +7,11 @@ async function main() {
   const password = env.SEED_ADMIN_PASSWORD;
   if (!email || !password) throw new Error("Set SEED_ADMIN_EMAIL and SEED_ADMIN_PASSWORD in .env");
 
-  // Never overwrites an existing admin's password.
+  // The first Super Admin. Never overwrites an existing account's password.
   await prisma.user.upsert({
     where: { email },
     update: {},
-    create: { name: "System Admin", email, role: "ADMIN", passwordHash: await hashPassword(password) },
+    create: { name: "Super Admin", email, role: "SUPER_ADMIN", passwordHash: await hashPassword(password) },
   });
   console.log(`Admin ready: ${email}`);
 }

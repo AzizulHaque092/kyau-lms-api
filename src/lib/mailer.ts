@@ -16,3 +16,4 @@ export async function sendPasswordResetEmail(to: string, link: string) {
     text: `Open this link to set a new password. It works once and expires in 30 minutes.\n\n${link}\n\nIf you didn't ask for this, ignore this email.`,
   });
 }
+

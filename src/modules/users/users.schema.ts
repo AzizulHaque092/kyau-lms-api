@@ -1,7 +1,9 @@
 import { z } from "zod";
 import { phoneSchema } from "../auth/auth.schema";
 
-export const ROLES = ["ADMIN", "DEPT_HEAD", "TEACHER", "STUDENT"] as const;
+export const ROLES = ["SUPER_ADMIN", "ADMIN", "DEPT_HEAD", "TEACHER", "STUDENT"] as const;
+/** The roles a Department Admin may give: everyone in their department except other admins. */
+export const DEPARTMENT_ROLES = ["DEPT_HEAD", "TEACHER", "STUDENT"] as const;
 export const STATUSES = ["ACTIVE", "INACTIVE"] as const;
 
 const name = z.string().trim().min(1, "Name is required").max(100);
@@ -18,6 +20,8 @@ export const createUserSchema = z.strictObject({
   universityId: universityId.nullish(),
   role: z.enum(ROLES),
   phone: phoneSchema.nullish(),
+  // Required for every role except SUPER_ADMIN. A Department Admin may leave it out: it is their own.
+  departmentId: z.uuid("Choose a department").nullish(),
 });
 
 export const updateUserSchema = createUserSchema
@@ -31,6 +35,7 @@ export const listUsersSchema = z.object({
   search: z.string().trim().max(100).optional(),
   role: z.enum(ROLES).optional(),
   status: z.enum(STATUSES).optional(),
+  departmentId: z.uuid().optional(),
 });
 
 export type CreateUser = z.infer<typeof createUserSchema>;

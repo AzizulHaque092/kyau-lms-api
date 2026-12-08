@@ -3,7 +3,7 @@ import ExcelJS from "exceljs";
 import { HttpError } from "../../lib/errors";
 
 export const MAX_IMPORT_ROWS = 1000;
-const COLUMNS = ["name", "email", "universityid", "role", "phone"];
+const COLUMNS = ["name", "email", "universityid", "role", "phone", "department"];
 const REQUIRED = ["name", "email", "role"];
 
 export type ImportRow = { row: number; values: Record<string, string> };

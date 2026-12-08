@@ -10,13 +10,15 @@ const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 2 *
 
 export function usersRouter() {
   const router = Router();
-  router.use(requireAuth, requireRole("ADMIN")); // checked before any upload is read
+  // Department Admins see and manage only their own department (users.service).
+  router.use(requireAuth, requireRole("SUPER_ADMIN", "ADMIN")); // checked before any upload is read
 
   router.get("/", controller.list);
   router.post("/", validateBody(schema.createUserSchema), controller.create);
   router.post("/import", upload.single("file"), controller.importFile);
   router.get("/:id", controller.get);
   router.patch("/:id", validateBody(schema.updateUserSchema), controller.update);
+  router.post("/:id/temporary-password", controller.temporaryPassword);
 
   return router;
 }

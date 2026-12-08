@@ -4,3 +4,5 @@ dist/
 src/generated/
 coverage/
 uploads/
+.env.*
+!.env.example

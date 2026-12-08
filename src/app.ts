@@ -9,7 +9,20 @@ import { openApiDocument } from "./docs/openapi";
 import { logger } from "./lib/logger";
 import { csrfProtection } from "./middleware/csrf";
 import { errorHandler } from "./middleware/error";
+import {
+  coursesRouter,
+  departmentsRouter,
+  programsRouter,
+  sectionsRouter,
+  semestersRouter,
+  teachersRouter,
+} from "./modules/academic/academic.routes";
+import { assignmentsRouter, myAssignmentsRouter } from "./modules/assignments/assignments.routes";
+import { attendanceRouter, myAttendanceRouter } from "./modules/attendance/attendance.routes";
 import { authRouter } from "./modules/auth/auth.routes";
+import { myScheduleRouter, sectionContentRouter } from "./modules/content/content.routes";
+import { notificationsRouter } from "./modules/notifications/notifications.routes";
+import { quizzesRouter } from "./modules/quizzes/quizzes.routes";
 import { usersRouter } from "./modules/users/users.routes";
 
 export function createApp() {
@@ -29,6 +42,20 @@ export function createApp() {
   app.use("/api/v1", express.json({ limit: "100kb" }), cookieParser(), csrfProtection);
   app.use("/api/v1/auth", authRouter());
   app.use("/api/v1/users", usersRouter());
+  app.use("/api/v1/departments", departmentsRouter());
+  app.use("/api/v1/programs", programsRouter());
+  app.use("/api/v1/semesters", semestersRouter());
+  app.use("/api/v1/courses", coursesRouter());
+  app.use("/api/v1/sections/:id/assignments", assignmentsRouter());
+  app.use("/api/v1/sections/:id/quizzes", quizzesRouter());
+  app.use("/api/v1/sections/:id/attendance", attendanceRouter());
+  app.use("/api/v1/sections/:id", sectionContentRouter());
+  app.use("/api/v1/sections", sectionsRouter());
+  app.use("/api/v1/me", myScheduleRouter());
+  app.use("/api/v1/me", myAssignmentsRouter());
+  app.use("/api/v1/me", myAttendanceRouter());
+  app.use("/api/v1/teachers", teachersRouter());
+  app.use("/api/v1/notifications", notificationsRouter());
 
   app.use((_req, res) => {
     res.status(404).json({ error: "Not found" });
