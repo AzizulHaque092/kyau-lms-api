@@ -12,6 +12,8 @@ import { errorHandler } from "./middleware/error";
 import {
   coursesRouter,
   departmentsRouter,
+  facultiesRouter,
+  setupRouter,
   programsRouter,
   sectionsRouter,
   semestersRouter,
@@ -42,6 +44,8 @@ export function createApp() {
   app.use("/api/v1", express.json({ limit: "100kb" }), cookieParser(), csrfProtection);
   app.use("/api/v1/auth", authRouter());
   app.use("/api/v1/users", usersRouter());
+  app.use("/api/v1/faculties", facultiesRouter());
+  app.use("/api/v1/setup", setupRouter());
   app.use("/api/v1/departments", departmentsRouter());
   app.use("/api/v1/programs", programsRouter());
   app.use("/api/v1/semesters", semestersRouter());

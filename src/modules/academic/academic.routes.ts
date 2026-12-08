@@ -3,6 +3,7 @@ import { rateLimit } from "express-rate-limit";
 import { requireAuth, requireRole } from "../../middleware/auth";
 import { validateBody } from "../../middleware/validate";
 import * as controller from "./academic.controller";
+import * as generate from "./generate.service";
 import * as schema from "./academic.schema";
 
 // Every signed-in user may read the catalogue (departments, programs, semesters, courses).
@@ -10,6 +11,29 @@ import * as schema from "./academic.schema";
 // sections: also Department Admins, for their own department (checked in the services).
 const superAdmin = requireRole("SUPER_ADMIN");
 const admin = requireRole("SUPER_ADMIN", "ADMIN");
+
+/** Mounted at /setup: one-off helpers for a Super Admin setting up the university. */
+export function setupRouter() {
+  const router = Router();
+  router.use(requireAuth, superAdmin);
+  router.get("/kyau", async (_req, res) => {
+    res.json(await generate.kyauPreview());
+  });
+  router.post("/kyau", validateBody(schema.generateKyauSchema), async (req, res) => {
+    res.status(201).json(await generate.generateKyau(req.body));
+  });
+  return router;
+}
+
+export function facultiesRouter() {
+  const router = Router();
+  router.use(requireAuth);
+  router.get("/", controller.listFaculties);
+  router.post("/", superAdmin, validateBody(schema.createFacultySchema), controller.createFaculty);
+  router.patch("/:id", superAdmin, validateBody(schema.updateFacultySchema), controller.updateFaculty);
+  router.delete("/:id", superAdmin, controller.deleteFaculty);
+  return router;
+}
 
 export function departmentsRouter() {
   const router = Router();

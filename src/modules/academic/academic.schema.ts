@@ -14,9 +14,18 @@ const editable = <T extends z.ZodRawShape>(shape: T) =>
     .partial()
     .refine((data) => Object.keys(data).length > 0, "Nothing to update");
 
-// ---- Departments and programs ----------------------------------------------
+// ---- Faculties, departments and programs --------------------------------------
 
-const department = { name: text("Name", 100), code: code("CSE") };
+const faculty = { name: text("Name", 150), code: code("FSE") };
+export const createFacultySchema = z.strictObject(faculty);
+export const updateFacultySchema = editable(faculty);
+
+const department = {
+  name: text("Name", 100),
+  code: code("CSE"),
+  // The faculty it belongs to; null: none.
+  facultyId: id.nullable().optional(),
+};
 export const createDepartmentSchema = z.strictObject(department);
 export const updateDepartmentSchema = editable(department);
 
@@ -91,6 +100,14 @@ export const joinSchema = z.strictObject({
     .transform((c) => `${c.slice(0, 4)}-${c.slice(4)}`),
 });
 
+/** "Generate from KYAU": which preset departments to create, and whether to add test accounts. */
+export const generateKyauSchema = z.strictObject({
+  departmentCodes: z.array(code("CSE")).min(1, "Choose at least one department").max(100),
+  testAccounts: z.boolean().default(false),
+});
+
+export type CreateFaculty = z.infer<typeof createFacultySchema>;
+export type UpdateFaculty = z.infer<typeof updateFacultySchema>;
 export type CreateDepartment = z.infer<typeof createDepartmentSchema>;
 export type UpdateDepartment = z.infer<typeof updateDepartmentSchema>;
 export type CreateProgram = z.infer<typeof createProgramSchema>;

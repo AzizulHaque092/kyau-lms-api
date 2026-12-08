@@ -18,4 +18,5 @@ export async function resetDatabase() {
   await prisma.semester.deleteMany();
   await prisma.user.deleteMany();
   await prisma.department.deleteMany();
+  await prisma.faculty.deleteMany();
 }

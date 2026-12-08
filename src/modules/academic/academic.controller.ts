@@ -13,6 +13,20 @@ const noContent = (res: Response) => res.status(204).end();
 export const listDepartments = async (_req: Request, res: Response) => {
   res.json(await structure.listDepartments());
 };
+export const listFaculties = async (_req: Request, res: Response) => {
+  res.json(await structure.listFaculties());
+};
+export const createFaculty = async (req: Request, res: Response) => {
+  res.status(201).json(await structure.createFaculty(req.body));
+};
+export const updateFaculty = async (req: WithId, res: Response) => {
+  res.json(await structure.updateFaculty(req.params.id, req.body));
+};
+export const deleteFaculty = async (req: WithId, res: Response) => {
+  await structure.deleteFaculty(req.params.id);
+  res.status(204).end();
+};
+
 export const createDepartment = async (req: Request, res: Response) => {
   res.status(201).json(await structure.createDepartment(req.body));
 };

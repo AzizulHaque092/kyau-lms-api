@@ -6,6 +6,8 @@ import { assertWritable, currentSemester, dbError, semesterView } from "./academ
 import type {
   CreateCourse,
   CreateDepartment,
+  CreateFaculty,
+  UpdateFaculty,
   CreateProgram,
   CreateSemester,
   ListCourses,
@@ -17,12 +19,54 @@ import type {
 
 const person = ({ id, name, email }: Pick<User, "id" | "name" | "email">) => ({ id, name, email });
 
+// ---- Faculties (Super Admin only) ----------------------------------------------
+
+const facultyErrors = dbError({
+  duplicate: "A faculty with that name or code already exists",
+  inUse: "It still has departments: move them to another faculty first",
+  notFound: "Faculty not found",
+});
+
+const facultyView = (f: { id: string; name: string; code: string; _count: { departments: number } }) => ({
+  id: f.id,
+  name: f.name,
+  code: f.code,
+  departmentCount: f._count.departments,
+});
+const facultyInclude = { _count: { select: { departments: true } } } as const;
+
+export async function listFaculties() {
+  const rows = await prisma.faculty.findMany({ include: facultyInclude, orderBy: { name: "asc" } });
+  return { faculties: rows.map(facultyView) };
+}
+
+export async function createFaculty(data: CreateFaculty) {
+  const row = await prisma.faculty.create({ data, include: facultyInclude }).catch(facultyErrors);
+  return { faculty: facultyView(row) };
+}
+
+export async function updateFaculty(id: string, data: UpdateFaculty) {
+  const row = await prisma.faculty.update({ where: { id }, data, include: facultyInclude }).catch(facultyErrors);
+  return { faculty: facultyView(row) };
+}
+
+export async function deleteFaculty(id: string) {
+  await prisma.faculty.delete({ where: { id } }).catch(facultyErrors);
+}
+
+async function assertFaculty(facultyId: string | null | undefined) {
+  if (facultyId && !(await prisma.faculty.count({ where: { id: facultyId } }))) {
+    throw new HttpError(400, "That faculty doesn't exist");
+  }
+}
+
 // ---- Departments (Super Admin only) ---------------------------------------
 // A department's Head and Department Admins are its members with those roles: they are
 // given a department on the Users page, not here.
 
 const departmentInclude = {
   members: { where: { role: { in: ["ADMIN", "DEPT_HEAD"] }, status: "ACTIVE" }, orderBy: { name: "asc" } },
+  faculty: { select: { id: true, name: true, code: true } },
   _count: { select: { programs: true, members: true } },
 } satisfies Prisma.DepartmentInclude;
 type DepartmentRow = Prisma.DepartmentGetPayload<{ include: typeof departmentInclude }>;
@@ -33,6 +77,7 @@ const departmentView = (d: DepartmentRow) => {
     id: d.id,
     name: d.name,
     code: d.code,
+    faculty: d.faculty,
     head: head ? person(head) : null,
     admins: d.members.filter((u) => u.role === "ADMIN").map(person),
     programCount: d._count.programs,
@@ -52,11 +97,13 @@ export async function listDepartments() {
 }
 
 export async function createDepartment(data: CreateDepartment) {
+  await assertFaculty(data.facultyId);
   const row = await prisma.department.create({ data, include: departmentInclude }).catch(departmentErrors);
   return { department: departmentView(row) };
 }
 
 export async function updateDepartment(id: string, data: UpdateDepartment) {
+  await assertFaculty(data.facultyId);
   const row = await prisma.department.update({ where: { id }, data, include: departmentInclude }).catch(departmentErrors);
   return { department: departmentView(row) };
 }

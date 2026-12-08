@@ -111,6 +111,19 @@ model PasswordReset {
 // Structure rows can be deleted only while nothing refers to them (the database refuses).
 // Users are never deleted, so their links cascade only to keep test cleanup simple.
 
+// A faculty (school) groups departments, e.g. Faculty of Science & Engineering.
+model Faculty {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  code      String   @unique // e.g. FSE, stored uppercase
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  departments Department[]
+
+  @@map("faculties")
+}
+
 model Department {
   id        String   @id @default(uuid())
   name      String   @unique
@@ -118,10 +131,15 @@ model Department {
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
+  // The faculty (school) it belongs to; NULL until a Super Admin sets one.
+  facultyId String?  @map("faculty_id")
+  faculty   Faculty? @relation(fields: [facultyId], references: [id], onDelete: Restrict)
+
   // Its Department Admins, Head, teachers and students.
   members  User[]
   programs Program[]
 
+  @@index([facultyId])
   @@map("departments")
 }
 

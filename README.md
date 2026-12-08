@@ -72,6 +72,20 @@ Rahim Uddin,rahim@kyau.edu.bd,student,CSE-0001,01700000000,CSE
 Roles: `super_admin`, `admin`, `dept_head`, `teacher`, `student`. `department` is the department code;
 a Department Admin can leave the column out.
 
+## Faculties and the KYAU generator
+
+- Faculty → Department → Program → Course. `GET/POST/PATCH/DELETE /api/v1/faculties` (Super Admin);
+  a department takes an optional `facultyId`.
+- `GET /api/v1/setup/kyau` shows KYAU's faculties, departments and programs (`src/modules/academic/kyau-preset.ts`),
+  each marked if it already exists. `POST /api/v1/setup/kyau` `{ departmentCodes, testAccounts }` creates
+  the chosen ones; existing ones are kept, and an existing department without a faculty is placed in its
+  preset faculty. Safe to run again.
+- The preset comes from the Wikipedia article on KYAU: department names and codes are inferred from
+  its program list. Check it against the official list.
+- `testAccounts: true` adds, per department, a Department Admin, a Head (if it has none), 2 teachers
+  and 5 students with random names under `@test.kyau.local`, all with one password returned once.
+  Deactivate them on the Users page (search "test.kyau.local") when the real accounts are in.
+
 ## Academic structure
 
 Department → Program → Course. A **section** is one course in one semester (e.g. CSE-311 A,

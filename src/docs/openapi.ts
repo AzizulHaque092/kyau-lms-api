@@ -115,8 +115,9 @@ export function openApiDocument() {
       responses: { [status]: { description: "Success" } },
     });
 
-  const catalogue = "Academic structure (read: everyone; departments and semesters: Super Admin; programs and courses: also Department Admin, own department)";
+  const catalogue = "Academic structure (read: everyone; faculties, departments and semesters: Super Admin; programs and courses: also Department Admin, own department)";
   for (const [path, name, create, update, query] of [
+    ["/faculties", "faculty", academic.createFacultySchema, academic.updateFacultySchema, undefined],
     ["/departments", "department", academic.createDepartmentSchema, academic.updateDepartmentSchema, undefined],
     ["/programs", "program", academic.createProgramSchema, academic.updateProgramSchema, academic.listProgramsSchema],
     ["/semesters", "semester", academic.createSemesterSchema, academic.updateSemesterSchema, undefined],
@@ -127,6 +128,10 @@ export function openApiDocument() {
     route(catalogue, "patch", `${path}/{id}`, `Edit a ${name}`, 200, { body: update });
     route(catalogue, "delete", `${path}/{id}`, `Delete a ${name} that nothing uses`, 204);
   }
+  route(catalogue, "get", "/setup/kyau", "KYAU's faculties, departments and programs, each marked if it exists (Super Admin)", 200);
+  route(catalogue, "post", "/setup/kyau", "Create the chosen KYAU departments with their faculties and programs; optionally test accounts (Super Admin)", 201, {
+    body: academic.generateKyauSchema,
+  });
   route(catalogue, "post", "/semesters/{id}/make-current", "Make this the only current semester; earlier ones become read-only", 200);
 
   const sections = "Sections and enrollment";
