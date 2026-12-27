@@ -1,21 +1,24 @@
 import type { CookieOptions, Request, Response } from "express";
-import { isProduction } from "../../config/env";
 import { HttpError } from "../../lib/errors";
 import { ACCESS_TTL_SECONDS } from "../../lib/tokens";
 import * as photos from "./auth.photo";
 import * as auth from "./auth.service";
 
-const base: CookieOptions = { 
-  httpOnly: true, 
-  sameSite: isProduction ? "none" : "strict", 
-  secure: isProduction 
+const cookieDomain = process.env.COOKIE_DOMAIN || undefined;
+
+const base: CookieOptions = {
+  httpOnly: true,
+  sameSite: "none",
+  secure: true,
+  ...(cookieDomain ? { domain: cookieDomain } : {}),
 };
 const accessCookie: CookieOptions = { ...base, path: "/" };
 const refreshCookie: CookieOptions = { ...base, path: "/api/v1/auth" };
 
 function setAuthCookies(res: Response, accessToken: string, refreshToken: string, maxAge: number) {
+  const safeRefreshMaxAge = Math.max(maxAge, 0);
   res.cookie("access_token", accessToken, { ...accessCookie, maxAge: ACCESS_TTL_SECONDS * 1000 });
-  res.cookie("refresh_token", refreshToken, { ...refreshCookie, maxAge });
+  res.cookie("refresh_token", refreshToken, { ...refreshCookie, maxAge: safeRefreshMaxAge });
 }
 
 function clearAuthCookies(res: Response) {
