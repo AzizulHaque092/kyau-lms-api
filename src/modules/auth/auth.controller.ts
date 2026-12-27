@@ -5,7 +5,11 @@ import { ACCESS_TTL_SECONDS } from "../../lib/tokens";
 import * as photos from "./auth.photo";
 import * as auth from "./auth.service";
 
-const base: CookieOptions = { httpOnly: true, sameSite: "strict", secure: isProduction };
+const base: CookieOptions = { 
+  httpOnly: true, 
+  sameSite: isProduction ? "none" : "strict", 
+  secure: isProduction 
+};
 const accessCookie: CookieOptions = { ...base, path: "/" };
 const refreshCookie: CookieOptions = { ...base, path: "/api/v1/auth" };
 
