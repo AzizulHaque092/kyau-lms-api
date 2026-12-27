@@ -3,7 +3,12 @@ import { doubleCsrf } from "csrf-csrf";
 import type { Request, Response } from "express";
 import { env, isProduction } from "../config/env";
 
-const cookie = { httpOnly: true, sameSite: "strict" as const, secure: isProduction, path: "/" };
+const cookie = {
+  httpOnly: true,
+  sameSite: (isProduction ? "none" : "strict") as "none" | "strict",
+  secure: isProduction,
+  path: "/",
+};
 
 const csrf = doubleCsrf({
   getSecret: () => env.CSRF_SECRET,
