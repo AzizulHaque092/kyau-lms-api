@@ -106,7 +106,10 @@ Spring 2027) and is the centre of everything built later: content, marks, attend
   admin or Head). Teachers from any department may be assigned.
   `GET /teachers?search=` finds active teachers for the picker.
 - Enrolling (Super Admin, the department's admin or Head, or the section's teachers): `POST /sections/:id/enroll {"students": ["CSE-0001", "a@kyau.edu.bd"]}`,
-  all or nothing, already-enrolled students are skipped. `DELETE /sections/:id/students/:studentId` (not teachers).
+  all or nothing, already-enrolled students are skipped.
+  The section's teachers can also create an account for a new student with
+  `POST /sections/:id/students {"name", "email", "universityId"?, "phone"?}`: always a `STUDENT` in the section's
+  department, enrolled at once. Returns `{ user, temporaryPassword }`, shown only once. `DELETE /sections/:id/students/:studentId` (not teachers).
 - Students join with `POST /sections/join {"code": "K7QM-X9TA"}`. Only admins, the Head and the
   section's teachers see the code; `POST /sections/:id/enrollment-code` replaces it.
 

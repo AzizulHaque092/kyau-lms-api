@@ -2,6 +2,7 @@ import { Router } from "express";
 import { rateLimit } from "express-rate-limit";
 import { requireAuth, requireRole } from "../../middleware/auth";
 import { validateBody } from "../../middleware/validate";
+import { createStudentSchema } from "../users/users.schema";
 import * as controller from "./academic.controller";
 import * as generate from "./generate.service";
 import * as schema from "./academic.schema";
@@ -108,6 +109,8 @@ export function sectionsRouter() {
   router.post("/:id/enrollment-code", manager, controller.newEnrollmentCode);
   router.put("/:id/teachers", manager, validateBody(schema.setTeachersSchema), controller.setTeachers);
   router.get("/:id/students", staff, controller.listStudents);
+  // Admins create accounts under /users.
+  router.post("/:id/students", requireRole("TEACHER"), validateBody(createStudentSchema), controller.addNewStudent);
   router.post("/:id/enroll", staff, validateBody(schema.enrollSchema), controller.enroll);
   router.delete("/:id/students/:studentId", manager, controller.unenroll);
   return router;

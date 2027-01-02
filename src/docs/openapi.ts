@@ -149,6 +149,9 @@ export function openApiDocument() {
   route(sections, "post", "/sections/{id}/enroll", "Enroll by university ID or email, all or nothing (admins, Head, the section's teachers)", 200, {
     body: academic.enrollSchema,
   });
+  route(sections, "post", "/sections/{id}/students", "Create a student account and enroll it; returns a temporary password once (the section's teachers)", 201, {
+    body: users.createStudentSchema,
+  });
   route(sections, "delete", "/sections/{id}/students/{studentId}", "Unenroll a student (admins, Head)", 204);
   route(sections, "get", "/teachers", "Find active teachers to assign (admins, Head)", 200, { query: academic.findTeachersSchema });
 

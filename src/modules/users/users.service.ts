@@ -8,6 +8,7 @@ import type { ImportRow } from "./users.import";
 import {
   createUserSchema,
   DEPARTMENT_ROLES,
+  type CreateStudent,
   type CreateUser,
   type ListUsers,
   type UpdateUser,
@@ -117,6 +118,25 @@ export async function createUser(actor: User, data: CreateUser) {
   const user = await prisma.user.create({ data: { ...data, departmentId, ...credentials } }).catch((err) => {
     throw duplicate(err);
   });
+  return { user: adminView(user), temporaryPassword };
+}
+
+/** A new student account, enrolled in the section at once. The caller checks who may add to the section. */
+export async function createEnrolledStudent(data: CreateStudent, section: { id: string; departmentId: string }) {
+  const { temporaryPassword, ...credentials } = await temporaryCredentials();
+  const user = await prisma.user
+    .create({
+      data: {
+        ...data,
+        role: "STUDENT",
+        departmentId: section.departmentId,
+        ...credentials,
+        enrollments: { create: { sectionId: section.id } },
+      },
+    })
+    .catch((err) => {
+      throw duplicate(err);
+    });
   return { user: adminView(user), temporaryPassword };
 }
 

@@ -2,7 +2,8 @@ import type { Prisma, User } from "../../generated/prisma/client";
 import { HttpError } from "../../lib/errors";
 import { prisma } from "../../lib/prisma";
 import { publicUser } from "../auth/auth.service";
-import { ImportError, ownDepartment, type RowError } from "../users/users.service";
+import type { CreateStudent } from "../users/users.schema";
+import { createEnrolledStudent, ImportError, ownDepartment, type RowError } from "../users/users.service";
 import {
   assertWritable,
   currentSemester,
@@ -258,6 +259,12 @@ export async function enroll(actor: User, id: string, entries: string[]) {
     skipDuplicates: true,
   });
   return { enrolled: count, alreadyEnrolled: studentIds.size - count };
+}
+
+/** A teacher creates an account for a student who has none, in the section's department, and enrolls them. */
+export async function addNewStudent(actor: User, id: string, data: CreateStudent) {
+  const section = await staffSection(actor, id);
+  return createEnrolledStudent(data, { id, departmentId: section.course.program.departmentId });
 }
 
 export async function unenroll(actor: User, id: string, studentId: string) {
