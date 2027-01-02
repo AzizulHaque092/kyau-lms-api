@@ -204,6 +204,76 @@ describe("sections, teachers and enrollment", () => {
     await admin.delete(`/sections/${section.id}/students/${roster[0].id}`).expect(404);
   });
 
+  it("lets a teacher enroll students in the sections they teach only", async () => {
+    const admin = await signIn();
+    const { section } = await setUp(admin);
+    const student = await seed("STUDENT", "1", { universityId: "0001" });
+    const t1 = await seed("TEACHER", "1");
+    await seed("TEACHER", "2");
+    await admin.put(`/sections/${section.id}/teachers`, { teacherIds: [t1.id] }).expect(200);
+    const [teacher, other] = [await signIn("teacher1@kyau.test"), await signIn("teacher2@kyau.test")];
+    const path = `/sections/${section.id}/enroll`;
+
+    await other.post(path, { students: ["0001"] }).expect(404);
+    expect(await prisma.enrollment.count()).toBe(0);
+    expect((await teacher.post(path, { students: ["0001"] }).expect(200)).body).toEqual({ enrolled: 1, alreadyEnrolled: 0 });
+    // Removing a student stays with the department.
+    await teacher.delete(`/sections/${section.id}/students/${student.id}`).expect(403);
+  });
+
+  it("lets a teacher create a new student in the sections they teach only", async () => {
+    const admin = await signIn();
+    const { section, department } = await setUp(admin);
+    const t1 = await seed("TEACHER", "1");
+    await seed("TEACHER", "2");
+    await seed("STUDENT");
+    await admin.put(`/sections/${section.id}/teachers`, { teacherIds: [t1.id] }).expect(200);
+    const [teacher, other, student] = [
+      await signIn("teacher1@kyau.test"),
+      await signIn("teacher2@kyau.test"),
+      await signIn("student@kyau.test"),
+    ];
+    const path = `/sections/${section.id}/students`;
+    const data = { name: "Rahim", email: "Rahim@kyau.test", universityId: "CSE-0042" };
+
+    await other.post(path, data).expect(404);
+    await student.post(path, data).expect(403);
+    // The role and department can't be chosen.
+    await teacher.post(path, { ...data, role: "ADMIN" }).expect(400);
+    await teacher.post(path, { ...data, departmentId: department.id }).expect(400);
+    await teacher.post(path, { ...data, email: "nope" }).expect(400);
+    expect(await prisma.user.count({ where: { universityId: "CSE-0042" } })).toBe(0);
+
+    const res = await teacher.post(path, data).expect(201);
+    expect(res.headers["cache-control"]).toBe("no-store");
+    expect(res.body.user).toMatchObject({ role: "STUDENT", email: "rahim@kyau.test", departmentId: department.id });
+    const roster = (await teacher.get(path).expect(200)).body.students;
+    expect(roster).toMatchObject([{ universityId: "CSE-0042" }]);
+
+    // The temporary password works, and must be replaced.
+    const agent = request.agent(app);
+    const token = (await agent.get("/api/v1/auth/csrf-token")).body.csrfToken as string;
+    await agent
+      .post("/api/v1/auth/login")
+      .set("x-csrf-token", token)
+      .send({ identifier: "CSE-0042", password: res.body.temporaryPassword })
+      .expect(200);
+    await agent.get("/api/v1/sections").expect(403);
+
+    await teacher.post(path, { ...data, email: "other@kyau.test" }).expect(409); // the ID is taken
+    // Everything else about accounts stays with admins.
+    await teacher.get("/users").expect(403);
+    await teacher.post("/users", { ...data, role: "STUDENT" }).expect(403);
+    await teacher.post(`/users/${res.body.user.id}/temporary-password`).expect(403);
+
+    // A past semester is read-only.
+    const next = (
+      await admin.post("/semesters", { name: "Later", startDate: "2031-01-01", endDate: "2031-06-30" }).expect(201)
+    ).body.semester;
+    await admin.post(`/semesters/${next.id}/make-current`).expect(200);
+    await teacher.post(path, { name: "Karim", email: "karim@kyau.test" }).expect(409);
+  });
+
   it("lets students join with a code but not see the code or the roster", async () => {
     const admin = await signIn();
     const { section } = await setUp(admin);

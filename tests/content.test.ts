@@ -191,7 +191,6 @@ describe("routine", () => {
     const { admin, section, teacher, student, outsider } = await setUp();
     const base = `/sections/${section.id}/routine`;
 
-    await teacher.post(base, slot).expect(403);
     await student.post(base, slot).expect(403);
     await admin.post(base, { ...slot, startTime: "25:00" }).expect(400);
     await admin.post(base, { ...slot, joinUrl: "https://zoom.us/j/1" }).expect(400);
@@ -232,6 +231,33 @@ describe("routine", () => {
     expect(room.body.error).toMatch(/Room 301 is taken/);
     await admin.post(`/sections/${b.id}/routine`, { ...slot, room: "Room 402", startTime: "11:30" }).expect(201);
     await admin.post(`/sections/${b.id}/routine`, { ...slot, mode: "ONLINE", room: null, startTime: "13:00" }).expect(201);
+  });
+
+  it("lets the section's own teachers set and change the routine", async () => {
+    const { admin, section, teacher, otherTeacher, student } = await setUp();
+    const base = `/sections/${section.id}/routine`;
+    const { slot: s } = (await teacher.post(base, slot).expect(201)).body;
+
+    await otherTeacher.post(base, slot).expect(404); // can't see the section at all
+    await otherTeacher.patch(`${base}/${s.id}`, { startTime: "12:00" }).expect(404);
+    await student.patch(`${base}/${s.id}`, { startTime: "12:00" }).expect(403);
+
+    const changed = (await teacher.patch(`${base}/${s.id}`, { startTime: "12:00", room: "Room 105" }).expect(200)).body.slot;
+    expect(changed).toMatchObject({ startTime: "12:00", endTime: "13:30", room: "Room 105" });
+    const day = (await student.get(`/me/schedule?from=${TOMORROW}&days=1`).expect(200)).body.classes;
+    expect(day).toMatchObject([{ room: "Room 105", startsAt: new Date(`${TOMORROW}T12:00:00+06:00`).toISOString() }]);
+    await teacher.post(base, { ...slot, startTime: "13:00" }).expect(409); // clashes are still refused
+
+    await teacher.delete(`${base}/${s.id}`).expect(204);
+    expect((await student.get(base).expect(200)).body.slots).toHaveLength(0);
+
+    // A past semester is read-only.
+    const { slot: kept } = (await teacher.post(base, slot).expect(201)).body;
+    const next = (
+      await admin.post("/semesters", { name: "Later", startDate: "2031-01-01", endDate: "2031-06-30" }).expect(201)
+    ).body.semester;
+    await admin.post(`/semesters/${next.id}/make-current`).expect(200);
+    await teacher.patch(`${base}/${kept.id}`, { startTime: "12:00" }).expect(409);
   });
 
   it("moves unchanged classes with the routine but keeps the ones teachers changed", async () => {

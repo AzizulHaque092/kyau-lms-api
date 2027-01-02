@@ -116,6 +116,10 @@ export const listStudents = async (req: WithId, res: Response) => {
 export const enroll = async (req: WithId, res: Response) => {
   res.json(await sections.enroll(req.auth!.user, req.params.id, req.body.students));
 };
+export const addNewStudent = async (req: WithId, res: Response) => {
+  // Carries a temporary password: it must never be cached.
+  res.set("Cache-Control", "no-store").status(201).json(await sections.addNewStudent(req.auth!.user, req.params.id, req.body));
+};
 export const unenroll = async (req: WithStudent, res: Response) => {
   await sections.unenroll(req.auth!.user, req.params.id, req.params.studentId);
   noContent(res);

@@ -146,8 +146,11 @@ export function openApiDocument() {
   route(sections, "post", "/sections/{id}/enrollment-code", "Replace the enrollment code (admins, Head)", 200);
   route(sections, "put", "/sections/{id}/teachers", "Set the section's teachers (admins, Head)", 200, { body: academic.setTeachersSchema });
   route(sections, "get", "/sections/{id}/students", "Roster (admins, Head, the section's teachers)", 200);
-  route(sections, "post", "/sections/{id}/enroll", "Enroll by university ID or email, all or nothing (admins, Head)", 200, {
+  route(sections, "post", "/sections/{id}/enroll", "Enroll by university ID or email, all or nothing (admins, Head, the section's teachers)", 200, {
     body: academic.enrollSchema,
+  });
+  route(sections, "post", "/sections/{id}/students", "Create a student account and enroll it; returns a temporary password once (the section's teachers)", 201, {
+    body: users.createStudentSchema,
   });
   route(sections, "delete", "/sections/{id}/students/{studentId}", "Unenroll a student (admins, Head)", 204);
   route(sections, "get", "/teachers", "Find active teachers to assign (admins, Head)", 200, { query: academic.findTeachersSchema });
@@ -183,7 +186,7 @@ export function openApiDocument() {
   });
   route(materials, "delete", "/sections/{id}/materials/{itemId}", "Delete", 204);
 
-  const routine = "Routine (read: anyone who sees the section; write: Super Admin, the department's admin or Head)";
+  const routine = "Routine (read: anyone who sees the section; write: Super Admin, the department's admin or Head, the section's teachers)";
   route(routine, "get", "/sections/{id}/routine", "The section's weekly slots", 200);
   route(routine, "post", "/sections/{id}/routine", "Add a weekly slot; creates its classes until the semester ends. 409 on a teacher or room clash", 201, {
     body: content.createSlotSchema,

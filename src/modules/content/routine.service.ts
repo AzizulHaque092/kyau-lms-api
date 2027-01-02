@@ -3,11 +3,11 @@ import { addDays, addMinutes, DAY_NAMES, dateColumn, dhakaDay, dhakaInstant, toM
 import { HttpError } from "../../lib/errors";
 import { prisma } from "../../lib/prisma";
 import { currentSemester } from "../academic/academic.common";
-import { manageableSection, scope, visibleSection } from "../academic/sections.service";
+import { scope, staffSection, visibleSection } from "../academic/sections.service";
 import type { CreateSlot, UpdateSlot } from "./content.schema";
 
 // The weekly routine (class timetable) of a section. Set by the Super Admin, the department's
-// admin or Head (canManage, like assigning teachers); read by everyone who sees the section.
+// admin or Head, or the section's own teachers; read by everyone who sees the section.
 // Each slot becomes one class per week, from today (or the semester's start) to its end.
 
 const slotInclude = {
@@ -142,7 +142,7 @@ function placeFields(slot: { mode: "ONLINE" | "IN_PERSON"; room?: string | null;
 }
 
 export async function addSlot(actor: User, sectionId: string, data: CreateSlot) {
-  const section = await manageableSection(actor, sectionId);
+  const section = await staffSection(actor, sectionId);
   const fields = { ...data, ...placeFields(data) };
   await assertNoClash(sectionId, section.semesterId, fields);
   const slot = await prisma.routineSlot.create({ data: { ...fields, sectionId } });
@@ -152,7 +152,7 @@ export async function addSlot(actor: User, sectionId: string, data: CreateSlot) 
 }
 
 async function ownSlot(actor: User, sectionId: string, id: string) {
-  const section = await manageableSection(actor, sectionId);
+  const section = await staffSection(actor, sectionId);
   const slot = await prisma.routineSlot.findFirst({ where: { id, sectionId } });
   if (!slot) throw new HttpError(404, "Routine slot not found");
   return { section, slot };

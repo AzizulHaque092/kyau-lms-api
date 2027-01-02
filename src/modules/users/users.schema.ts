@@ -24,6 +24,9 @@ export const createUserSchema = z.strictObject({
   departmentId: z.uuid("Choose a department").nullish(),
 });
 
+/** A new student added by a section's teacher: the server sets the role and department. */
+export const createStudentSchema = createUserSchema.omit({ role: true, departmentId: true });
+
 export const updateUserSchema = createUserSchema
   .partial()
   .extend({ status: z.enum(STATUSES).optional() })
@@ -39,5 +42,6 @@ export const listUsersSchema = z.object({
 });
 
 export type CreateUser = z.infer<typeof createUserSchema>;
+export type CreateStudent = z.infer<typeof createStudentSchema>;
 export type UpdateUser = z.infer<typeof updateUserSchema>;
 export type ListUsers = z.infer<typeof listUsersSchema>;
