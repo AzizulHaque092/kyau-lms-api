@@ -1,4 +1,5 @@
 import type { CookieOptions, Request, Response } from "express";
+import { isProduction } from "../../config/env";
 import { HttpError } from "../../lib/errors";
 import { ACCESS_TTL_SECONDS } from "../../lib/tokens";
 import * as photos from "./auth.photo";
@@ -8,8 +9,9 @@ const cookieDomain = process.env.COOKIE_DOMAIN || undefined;
 
 const base: CookieOptions = {
   httpOnly: true,
-  sameSite: "none",
-  secure: true,
+  // Browsers accept SameSite=None only over HTTPS, so development and tests use strict.
+  sameSite: isProduction ? "none" : "strict",
+  secure: isProduction,
   ...(cookieDomain ? { domain: cookieDomain } : {}),
 };
 const accessCookie: CookieOptions = { ...base, path: "/" };
