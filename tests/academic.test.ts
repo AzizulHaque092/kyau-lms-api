@@ -204,6 +204,23 @@ describe("sections, teachers and enrollment", () => {
     await admin.delete(`/sections/${section.id}/students/${roster[0].id}`).expect(404);
   });
 
+  it("lets a teacher enroll students in the sections they teach only", async () => {
+    const admin = await signIn();
+    const { section } = await setUp(admin);
+    const student = await seed("STUDENT", "1", { universityId: "0001" });
+    const t1 = await seed("TEACHER", "1");
+    await seed("TEACHER", "2");
+    await admin.put(`/sections/${section.id}/teachers`, { teacherIds: [t1.id] }).expect(200);
+    const [teacher, other] = [await signIn("teacher1@kyau.test"), await signIn("teacher2@kyau.test")];
+    const path = `/sections/${section.id}/enroll`;
+
+    await other.post(path, { students: ["0001"] }).expect(404);
+    expect(await prisma.enrollment.count()).toBe(0);
+    expect((await teacher.post(path, { students: ["0001"] }).expect(200)).body).toEqual({ enrolled: 1, alreadyEnrolled: 0 });
+    // Removing a student stays with the department.
+    await teacher.delete(`/sections/${section.id}/students/${student.id}`).expect(403);
+  });
+
   it("lets students join with a code but not see the code or the roster", async () => {
     const admin = await signIn();
     const { section } = await setUp(admin);

@@ -38,7 +38,7 @@ export const createLinkSchema = z.strictObject({ ...material, url: httpsUrl });
 export const uploadFieldsSchema = z.strictObject(material);
 export const updateMaterialSchema = editable({ ...material, url: httpsUrl });
 
-// ---- Routine (set by the department) ------------------------------------------
+// ---- Routine (set by the department or the teachers) ------------------------------------------
 
 const mode = z.enum(["ONLINE", "IN_PERSON"]);
 const duration = z.number().int("Use whole minutes").min(10, "At least 10 minutes").max(300, "At most 5 hours");

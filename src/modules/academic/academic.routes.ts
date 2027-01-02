@@ -108,7 +108,7 @@ export function sectionsRouter() {
   router.post("/:id/enrollment-code", manager, controller.newEnrollmentCode);
   router.put("/:id/teachers", manager, validateBody(schema.setTeachersSchema), controller.setTeachers);
   router.get("/:id/students", staff, controller.listStudents);
-  router.post("/:id/enroll", manager, validateBody(schema.enrollSchema), controller.enroll);
+  router.post("/:id/enroll", staff, validateBody(schema.enrollSchema), controller.enroll);
   router.delete("/:id/students/:studentId", manager, controller.unenroll);
   return router;
 }

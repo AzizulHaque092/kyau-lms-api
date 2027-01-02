@@ -105,8 +105,8 @@ Spring 2027) and is the centre of everything built later: content, marks, attend
 - `PUT /sections/:id/teachers {"teacherIds": [...]}` sets the teachers (Super Admin, or the department's
   admin or Head). Teachers from any department may be assigned.
   `GET /teachers?search=` finds active teachers for the picker.
-- Enrolling (Super Admin, or the department's admin or Head): `POST /sections/:id/enroll {"students": ["CSE-0001", "a@kyau.edu.bd"]}`,
-  all or nothing, already-enrolled students are skipped. `DELETE /sections/:id/students/:studentId`.
+- Enrolling (Super Admin, the department's admin or Head, or the section's teachers): `POST /sections/:id/enroll {"students": ["CSE-0001", "a@kyau.edu.bd"]}`,
+  all or nothing, already-enrolled students are skipped. `DELETE /sections/:id/students/:studentId` (not teachers).
 - Students join with `POST /sections/join {"code": "K7QM-X9TA"}`. Only admins, the Head and the
   section's teachers see the code; `POST /sections/:id/enrollment-code` replaces it.
 
@@ -127,7 +127,7 @@ A past semester's materials are read-only.
 
 All times are Dhaka time; instants are ISO 8601 with an offset, e.g. `2027-01-15T10:00:00+06:00`.
 
-**Weekly routine** (Super Admin, or the department's admin or Head; read by everyone who sees the section):
+**Weekly routine** (Super Admin, the department's admin or Head, or the section's teachers; read by everyone who sees the section):
 
 - `GET /sections/:id/routine`; `POST /sections/:id/routine {"dayOfWeek": 0-6 (0 = Sunday), "startTime": "10:00",
   "durationMinutes", "mode": "IN_PERSON" | "ONLINE", "room"?, "joinUrl"?}`; `PATCH` / `DELETE /sections/:id/routine/:slotId`.

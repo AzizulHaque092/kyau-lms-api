@@ -50,7 +50,7 @@ export function scope(actor: User): Prisma.SectionWhereInput {
   }
 }
 
-/** May assign teachers and enroll students (ACAD-02, ACAD-03). */
+/** May assign teachers and remove students (ACAD-02, ACAD-03). */
 export const canManage = (actor: User, s: SectionRow) =>
   actor.role === "SUPER_ADMIN" ||
   (isDepartmentManager(actor) && !!actor.departmentId && s.course.program.departmentId === actor.departmentId);
@@ -67,6 +67,14 @@ export async function visibleSection(actor: User, id: string) {
 export async function manageableSection(actor: User, id: string) {
   const section = await visibleSection(actor, id);
   if (!canManage(actor, section)) throw new HttpError(403, "Not allowed");
+  await assertWritable(section.semester);
+  return section;
+}
+
+/** Like manageableSection, but the section's own teachers may too: enrolling students, the weekly routine. */
+export async function staffSection(actor: User, id: string) {
+  const section = await visibleSection(actor, id);
+  if (!canManage(actor, section) && !teaches(actor, section)) throw new HttpError(403, "Not allowed");
   await assertWritable(section.semester);
   return section;
 }
@@ -220,7 +228,7 @@ export async function listStudents(actor: User, id: string) {
  * All or nothing: any unknown entry rejects the whole list. Already enrolled students are skipped.
  */
 export async function enroll(actor: User, id: string, entries: string[]) {
-  await manageableSection(actor, id);
+  await staffSection(actor, id);
 
   const emails = entries.filter((e) => e.includes("@")).map((e) => e.toLowerCase());
   const universityIds = entries.filter((e) => !e.includes("@"));

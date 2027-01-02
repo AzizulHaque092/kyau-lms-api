@@ -8,10 +8,10 @@ import * as controller from "./content.controller";
 import * as schema from "./content.schema";
 import { MAX_MATERIAL_BYTES, MAX_MATERIAL_MB } from "./materials.service";
 
-// Section scoping and "only this section's teachers may change it" are checked in the services;
+// Section scoping and who may change it (its teachers; for the routine, the department too) are checked in the services;
 // the role check here only keeps students' uploads from being read at all.
 const teacher = requireRole("TEACHER");
-const manager = requireRole("SUPER_ADMIN", "ADMIN", "DEPT_HEAD");
+const staff = requireRole("SUPER_ADMIN", "ADMIN", "DEPT_HEAD", "TEACHER");
 
 const multipart = multer({
   storage: multer.memoryStorage(),
@@ -49,9 +49,9 @@ export function sectionContentRouter() {
   router.delete("/materials/:itemId", teacher, controller.deleteMaterial);
 
   router.get("/routine", controller.sectionRoutine);
-  router.post("/routine", manager, validateBody(schema.createSlotSchema), controller.addSlot);
-  router.patch("/routine/:itemId", manager, validateBody(schema.updateSlotSchema), controller.updateSlot);
-  router.delete("/routine/:itemId", manager, controller.deleteSlot);
+  router.post("/routine", staff, validateBody(schema.createSlotSchema), controller.addSlot);
+  router.patch("/routine/:itemId", staff, validateBody(schema.updateSlotSchema), controller.updateSlot);
+  router.delete("/routine/:itemId", staff, controller.deleteSlot);
 
   router.get("/classes", controller.listClasses);
   router.post("/classes", teacher, validateBody(schema.createClassSchema), controller.addClass);
